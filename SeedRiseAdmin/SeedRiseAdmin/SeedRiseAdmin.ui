@@ -1,0 +1,688 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>SeedRiseAdminClass</class>
+ <widget class="QMainWindow" name="SeedRiseAdminClass">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>1222</width>
+    <height>690</height>
+   </rect>
+  </property>
+  <property name="font">
+   <font>
+    <family>等线</family>
+   </font>
+  </property>
+  <property name="windowTitle">
+   <string>SeedRiseAdmin</string>
+  </property>
+  <property name="styleSheet">
+   <string notr="true">/* 底部边框文本框样式 */
+QLineEdit, QTextEdit, QPlainTextEdit {
+    /* 基础样式 - 仅显示底部边框 */
+    border: none;
+    border-bottom: 2px solid #E0E0E0; /* 灰色底边 */
+    background-color: transparent; /* 透明背景 */
+    color: #333333; /* 深灰色文字 */
+    padding: 8px 0; /* 上下内边距 */
+    font-family: &quot;Segoe UI&quot;, Arial, sans-serif;
+    font-size: 20px;
+    font-weight: 400;
+    
+    /* 悬停效果 */
+    transition: all 0.2s ease;
+    
+    /* 设置最小高度 */
+    min-height: 36px;
+    
+    /* 圆角为0，保持直线风格 */
+    border-radius: 0;
+}
+
+/* 鼠标悬停状态 */
+QLineEdit:hover, QTextEdit:hover, QPlainTextEdit:hover {
+    border-bottom: 2px solid #BDBDBD; /* 悬停时底边变深 */
+    background-color: #FAFAFA; /* 浅灰色背景 */
+}
+
+/* 获取焦点状态 */
+QLineEdit:focus, QTextEdit:focus, QPlainTextEdit:focus {
+    border-bottom: 2px solid #000000; /* 黑色底边 */
+    background-color: #FAFAFA; /* 浅灰色背景 */
+    color: #000000; /* 黑色文字 */
+    font-weight: 500; /* 文字加粗 */
+}
+
+/* 禁用状态 */
+QLineEdit:disabled, QTextEdit:disabled, QPlainTextEdit:disabled {
+    border-bottom: 2px dashed #EEEEEE; /* 虚线边框，更浅的灰色 */
+    color: #9E9E9E; /* 灰色文字 */
+    background-color: transparent;
+}
+
+/* 只读状态 */
+QLineEdit[readOnly=&quot;true&quot;], 
+QTextEdit[readOnly=&quot;true&quot;], 
+QPlainTextEdit[readOnly=&quot;true&quot;] {
+    border-bottom: 1px dotted #CCCCCC; /* 点状边框 */
+    color: #666666; /* 中灰色文字 */
+    background-color: #F9F9F9; /* 非常浅的背景 */
+}
+
+/* 错误状态（验证失败） */
+QLineEdit.error, QTextEdit.error, QPlainTextEdit.error {
+    border-bottom: 2px solid #F44336; /* 红色底边 */
+    color: #D32F2F; /* 红色文字 */
+}
+
+QLineEdit.error:focus, QTextEdit.error:focus, QPlainTextEdit.error:focus {
+    border-bottom: 2px solid #D32F2F; /* 更深的红色 */
+}
+
+/* 成功状态（验证通过） */
+QLineEdit.success, QTextEdit.success, QPlainTextEdit.success {
+    border-bottom: 2px solid #4CAF50; /* 绿色底边 */
+    color: #388E3C; /* 绿色文字 */
+}
+
+/* 占位符文字样式 */
+QLineEdit::placeholder, QTextEdit::placeholder-text, QPlainTextEdit::placeholder-text {
+    color: #9E9E9E; /* 灰色占位符 */
+    font-style: italic;
+    font-weight: 300;
+}
+
+/* QLineEdit特定样式 */
+QLineEdit {
+    /* 单行文本框的特定样式 */
+    padding-left: 0; /* 左对齐，无左边距 */
+    padding-right: 0;
+    
+    /* 清除按钮样式 */
+    selection-background-color: rgba(33, 150, 243, 0.2); /* 选中文字的背景色 */
+    selection-color: #000000; /* 选中文字的颜色 */
+}
+
+/* QTextEdit特定样式（多行文本框） */
+QTextEdit, QPlainTextEdit {
+    /* 多行文本框的特定样式 */
+    padding: 12px 0; /* 更大的上下内边距 */
+    border-top: none;
+    border-left: none;
+    border-right: none;
+    
+    /* 滚动条样式 */
+    QScrollBar:vertical {
+        border: none;
+        background: #F5F5F5;
+        width: 8px;
+        margin: 0;
+    }
+    
+    QScrollBar::handle:vertical {
+        background: #BDBDBD;
+        border-radius: 4px;
+        min-height: 20px;
+    }
+    
+    QScrollBar::handle:vertical:hover {
+        background: #9E9E9E;
+    }
+    
+    QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
+        height: 0;
+    }
+}
+
+/* 搜索框样式 - 带图标 */
+QLineEdit[hasIcon=&quot;true&quot;] {
+    padding-left: 30px; /* 为图标留出空间 */
+    background-position: left center;
+    background-repeat: no-repeat;
+    background-origin: content;
+}
+
+/* 紧凑型文本框 */
+QLineEdit.compact, QTextEdit.compact, QPlainTextEdit.compact {
+    min-height: 30px;
+    padding: 6px 0;
+    font-size: 13px;
+}
+
+/* 组合框（QComboBox）的编辑框部分也可以使用此样式 */
+QComboBox QLineEdit {
+    border-bottom: 2px solid #E0E0E0;
+    border-top: none;
+    border-left: none;
+    border-right: none;
+    background-color: transparent;
+}
+
+QComboBox QLineEdit:focus {
+    border-bottom: 2px solid #000000;
+}
+
+/* 文本框容器样式，用于在文本框周围添加标签或图标 */
+QWidget.text-field-container {
+    /* 可以添加间距或边框 */
+    padding: 0;
+    margin: 0;
+}
+
+/* 文本框标签样式 */
+QLabel.text-field-label {
+    font-size: 12px;
+    color: #666666;
+    margin-bottom: 4px;
+    font-weight: 500;
+}
+
+QLabel.text-field-label:disabled {
+    color: #9E9E9E;
+}
+
+/* 带有标签的文本框组 */
+QWidget.labeled-field {
+    spacing: 4px; /* 标签和文本框之间的间距 */
+}</string>
+  </property>
+  <widget class="QWidget" name="centralWidget">
+   <widget class="QGroupBox" name="groupBox">
+    <property name="geometry">
+     <rect>
+      <x>10</x>
+      <y>10</y>
+      <width>601</width>
+      <height>191</height>
+     </rect>
+    </property>
+    <property name="font">
+     <font>
+      <family>等线</family>
+      <pointsize>12</pointsize>
+      <underline>false</underline>
+     </font>
+    </property>
+    <property name="title">
+     <string>操作面板</string>
+    </property>
+    <widget class="QLineEdit" name="Text_username">
+     <property name="geometry">
+      <rect>
+       <x>30</x>
+       <y>30</y>
+       <width>191</width>
+       <height>54</height>
+      </rect>
+     </property>
+     <property name="font">
+      <font>
+       <family>Segoe UI,Arial,sans-serif</family>
+       <pointsize>-1</pointsize>
+       <weight>50</weight>
+       <bold>false</bold>
+      </font>
+     </property>
+    </widget>
+    <widget class="QLineEdit" name="Text_password">
+     <property name="geometry">
+      <rect>
+       <x>30</x>
+       <y>100</y>
+       <width>191</width>
+       <height>54</height>
+      </rect>
+     </property>
+     <property name="font">
+      <font>
+       <family>Segoe UI,Arial,sans-serif</family>
+       <pointsize>-1</pointsize>
+       <weight>50</weight>
+       <bold>false</bold>
+      </font>
+     </property>
+    </widget>
+    <widget class="QPushButton" name="pushButton">
+     <property name="geometry">
+      <rect>
+       <x>250</x>
+       <y>30</y>
+       <width>160</width>
+       <height>58</height>
+      </rect>
+     </property>
+     <property name="font">
+      <font>
+       <family>黑体,Arial,sans-serif</family>
+       <pointsize>-1</pointsize>
+       <weight>50</weight>
+       <bold>false</bold>
+      </font>
+     </property>
+     <property name="styleSheet">
+      <string notr="true">/* 底部边框按钮样式 */
+QPushButton {
+    /* 基础样式 - 仅显示底部边框 */
+    border: none;
+    border-bottom: 2px solid #E0E0E0; /* 灰色底边 */
+    background-color: #F2F2F2; /* 透明背景 */
+    color: #333333; /* 深灰色文字 */
+    padding: 10px 20px;
+    font-family: &quot;黑体&quot;, Arial, sans-serif;
+    font-size: 24px;
+    font-weight: 400;
+    text-align: middle; /* 文字左对齐 */
+    
+    /* 悬停效果 */
+    transition: all 0.2s ease;
+    
+    /* 最小尺寸 */
+    min-width: 120px;
+    min-height: 36px;
+    
+    /* 设置按钮内容区域对齐 */
+    qproperty-iconSize: 16px;
+}
+
+/* 鼠标悬停状态 */
+QPushButton:hover {
+    background-color: #FAFAFA; /* 浅灰色背景 */
+    border-bottom: 2px solid #BDBDBD; /* 悬停时底边变深 */
+    color: #212121; /* 文字颜色变深 */
+}
+
+/* 选中/按下状态 */
+QPushButton:checked,
+QPushButton:pressed {
+    border-bottom: 2px solid #000000; /* 黑色底边 */
+    color: #000000; /* 黑色文字 */
+    font-weight: 500; /* 文字加粗 */
+    background-color: #FAFAFA; /* 更浅的背景 */
+}
+
+/* 选中状态 - 当按钮可以被选中时 */
+QPushButton:checked {
+    border-bottom: 2px solid #000000;
+    color: #000000;
+    font-weight: 500;
+    background-color: #F5F5F5;
+}
+
+/* 获得焦点状态 */
+QPushButton:focus {
+    outline: none;
+    /* 可以添加一个非常细的焦点边框，可选 */
+    /* border: 1px solid rgba(0, 0, 0, 0.1); */
+}
+
+/* 禁用状态 */
+QPushButton:disabled {
+    border-bottom: 2px solid #EEEEEE; /* 更浅的灰色 */
+    color: #9E9E9E; /* 灰色文字 */
+    background-color: transparent;
+}
+
+/* 图标按钮 - 带图标的版本 */
+QPushButton[icon] {
+    padding-left: 40px; /* 为图标留出空间 */
+    qproperty-iconSize: 16px;
+}
+
+/* 可切换按钮样式 */
+QPushButton:toggle {
+    border-bottom: 2px solid #E0E0E0;
+}
+
+QPushButton:toggle:checked {
+    border-bottom: 2px solid #000000;
+    color: #000000;
+    font-weight: 500;
+}
+
+/* 紧凑型按钮 */
+QPushButton.compact {
+    min-width: 80px;
+    min-height: 30px;
+    padding: 6px 12px;
+    font-size: 13px;
+}
+
+/* 带指示器的选中状态 - 更明显的选中效果 */
+QPushButton.indicator:checked {
+    border-bottom: 3px solid #000000; /* 更粗的底边 */
+    padding-bottom: 9px; /* 调整内边距以保持整体高度 */
+}</string>
+     </property>
+     <property name="text">
+      <string>添加用户</string>
+     </property>
+    </widget>
+    <widget class="QLCDNumber" name="lcdNumber">
+     <property name="geometry">
+      <rect>
+       <x>430</x>
+       <y>100</y>
+       <width>151</width>
+       <height>51</height>
+      </rect>
+     </property>
+    </widget>
+    <widget class="QLabel" name="label">
+     <property name="geometry">
+      <rect>
+       <x>430</x>
+       <y>40</y>
+       <width>141</width>
+       <height>51</height>
+      </rect>
+     </property>
+     <property name="font">
+      <font>
+       <family>黑体</family>
+       <pointsize>16</pointsize>
+      </font>
+     </property>
+     <property name="text">
+      <string>用户数量：</string>
+     </property>
+    </widget>
+    <widget class="QPushButton" name="pushButton_2">
+     <property name="geometry">
+      <rect>
+       <x>250</x>
+       <y>100</y>
+       <width>160</width>
+       <height>58</height>
+      </rect>
+     </property>
+     <property name="font">
+      <font>
+       <family>黑体,Arial,sans-serif</family>
+       <pointsize>-1</pointsize>
+       <weight>50</weight>
+       <bold>false</bold>
+      </font>
+     </property>
+     <property name="styleSheet">
+      <string notr="true">/* 底部边框按钮样式 */
+QPushButton {
+    /* 基础样式 - 仅显示底部边框 */
+    border: none;
+    border-bottom: 2px solid #E0E0E0; /* 灰色底边 */
+    background-color: #F2F2F2; /* 透明背景 */
+    color: #333333; /* 深灰色文字 */
+    padding: 10px 20px;
+    font-family: &quot;黑体&quot;, Arial, sans-serif;
+    font-size: 24px;
+    font-weight: 400;
+    text-align: middle; /* 文字左对齐 */
+    
+    /* 悬停效果 */
+    transition: all 0.2s ease;
+    
+    /* 最小尺寸 */
+    min-width: 120px;
+    min-height: 36px;
+    
+    /* 设置按钮内容区域对齐 */
+    qproperty-iconSize: 16px;
+}
+
+/* 鼠标悬停状态 */
+QPushButton:hover {
+    background-color: #FAFAFA; /* 浅灰色背景 */
+    border-bottom: 2px solid #BDBDBD; /* 悬停时底边变深 */
+    color: #212121; /* 文字颜色变深 */
+}
+
+/* 选中/按下状态 */
+QPushButton:checked,
+QPushButton:pressed {
+    border-bottom: 2px solid #000000; /* 黑色底边 */
+    color: #000000; /* 黑色文字 */
+    font-weight: 500; /* 文字加粗 */
+    background-color: #FAFAFA; /* 更浅的背景 */
+}
+
+/* 选中状态 - 当按钮可以被选中时 */
+QPushButton:checked {
+    border-bottom: 2px solid #000000;
+    color: #000000;
+    font-weight: 500;
+    background-color: #F5F5F5;
+}
+
+/* 获得焦点状态 */
+QPushButton:focus {
+    outline: none;
+    /* 可以添加一个非常细的焦点边框，可选 */
+    /* border: 1px solid rgba(0, 0, 0, 0.1); */
+}
+
+/* 禁用状态 */
+QPushButton:disabled {
+    border-bottom: 2px solid #EEEEEE; /* 更浅的灰色 */
+    color: #9E9E9E; /* 灰色文字 */
+    background-color: transparent;
+}
+
+/* 图标按钮 - 带图标的版本 */
+QPushButton[icon] {
+    padding-left: 40px; /* 为图标留出空间 */
+    qproperty-iconSize: 16px;
+}
+
+/* 可切换按钮样式 */
+QPushButton:toggle {
+    border-bottom: 2px solid #E0E0E0;
+}
+
+QPushButton:toggle:checked {
+    border-bottom: 2px solid #000000;
+    color: #000000;
+    font-weight: 500;
+}
+
+/* 紧凑型按钮 */
+QPushButton.compact {
+    min-width: 80px;
+    min-height: 30px;
+    padding: 6px 12px;
+    font-size: 13px;
+}
+
+/* 带指示器的选中状态 - 更明显的选中效果 */
+QPushButton.indicator:checked {
+    border-bottom: 3px solid #000000; /* 更粗的底边 */
+    padding-bottom: 9px; /* 调整内边距以保持整体高度 */
+}</string>
+     </property>
+     <property name="text">
+      <string>刷新</string>
+     </property>
+    </widget>
+   </widget>
+   <widget class="QGroupBox" name="groupBox_2">
+    <property name="geometry">
+     <rect>
+      <x>10</x>
+      <y>220</y>
+      <width>601</width>
+      <height>421</height>
+     </rect>
+    </property>
+    <property name="font">
+     <font>
+      <family>等线</family>
+      <pointsize>12</pointsize>
+      <underline>false</underline>
+     </font>
+    </property>
+    <property name="title">
+     <string>用户列表</string>
+    </property>
+    <widget class="QTableView" name="tableView">
+     <property name="geometry">
+      <rect>
+       <x>10</x>
+       <y>30</y>
+       <width>581</width>
+       <height>381</height>
+      </rect>
+     </property>
+     <property name="font">
+      <font>
+       <family>等线</family>
+       <pointsize>12</pointsize>
+       <weight>75</weight>
+       <bold>true</bold>
+      </font>
+     </property>
+     <property name="layoutDirection">
+      <enum>Qt::LeftToRight</enum>
+     </property>
+     <property name="styleSheet">
+      <string notr="true">QTableView {
+   background-color: white; /* 表格背景色 */
+   selection-background-color: black; /* 选中行背景色 */
+}
+QHeaderView::section {
+   height: 50px; /* 表头高度 */
+   color: white; /* 表头文字颜色 */
+   font-size: 25px; /* 表头文字大小 */
+   font-weight: 900; /* 表头文字粗细 */
+   background-color: rgb(80, 80, 80); /* 表头背景色 */
+   text-align: center; /* 表头文字居中 */
+}
+QTableView::item {
+   background-color: white; /* 单元格背景色 */
+   border: none; /* 去除单元格边框 */
+   font-family: 等线; /* 单元格字体 */
+   font-size: 11px; /* 单元格文字大小 */
+   text-align: center; /* 单元格文字居中 */
+}
+QTableView::item:alternate {
+   background-color: rgb(220, 220, 220); /* 交替行背景色 */
+}
+QTableView::item:selected {
+   selection-background-color: rgb(77, 77, 77); /* 选中行背景色 */
+   selection-color: black; /* 选中行文字颜色 */
+}</string>
+     </property>
+    </widget>
+   </widget>
+   <widget class="QGroupBox" name="groupBox_3">
+    <property name="geometry">
+     <rect>
+      <x>620</x>
+      <y>10</y>
+      <width>591</width>
+      <height>381</height>
+     </rect>
+    </property>
+    <property name="font">
+     <font>
+      <family>等线</family>
+      <pointsize>12</pointsize>
+      <underline>false</underline>
+     </font>
+    </property>
+    <property name="title">
+     <string>创意工坊</string>
+    </property>
+    <widget class="QTableView" name="tableView_2">
+     <property name="geometry">
+      <rect>
+       <x>10</x>
+       <y>30</y>
+       <width>571</width>
+       <height>341</height>
+      </rect>
+     </property>
+     <property name="font">
+      <font>
+       <family>等线</family>
+       <pointsize>12</pointsize>
+       <weight>75</weight>
+       <bold>true</bold>
+      </font>
+     </property>
+     <property name="layoutDirection">
+      <enum>Qt::LeftToRight</enum>
+     </property>
+     <property name="styleSheet">
+      <string notr="true">QTableView {
+   background-color: white; /* 表格背景色 */
+   selection-background-color: black; /* 选中行背景色 */
+}
+QHeaderView::section {
+   height: 50px; /* 表头高度 */
+   color: white; /* 表头文字颜色 */
+   font-size: 25px; /* 表头文字大小 */
+   font-weight: 900; /* 表头文字粗细 */
+   background-color: rgb(80, 80, 80); /* 表头背景色 */
+   text-align: center; /* 表头文字居中 */
+}
+QTableView::item {
+   background-color: white; /* 单元格背景色 */
+   border: none; /* 去除单元格边框 */
+   font-family: 等线; /* 单元格字体 */
+   font-size: 11px; /* 单元格文字大小 */
+   text-align: center; /* 单元格文字居中 */
+}
+QTableView::item:alternate {
+   background-color: rgb(220, 220, 220); /* 交替行背景色 */
+}
+QTableView::item:selected {
+   selection-background-color: rgb(77, 77, 77); /* 选中行背景色 */
+   selection-color: black; /* 选中行文字颜色 */
+}</string>
+     </property>
+    </widget>
+   </widget>
+   <widget class="QLabel" name="label_2">
+    <property name="geometry">
+     <rect>
+      <x>650</x>
+      <y>410</y>
+      <width>541</width>
+      <height>201</height>
+     </rect>
+    </property>
+    <property name="styleSheet">
+     <string notr="true">background:url(:/SeedRiseAdmin/Resource/image.png);
+border-radius: 25px;</string>
+    </property>
+    <property name="text">
+     <string/>
+    </property>
+   </widget>
+  </widget>
+  <widget class="QMenuBar" name="menuBar">
+   <property name="geometry">
+    <rect>
+     <x>0</x>
+     <y>0</y>
+     <width>1222</width>
+     <height>18</height>
+    </rect>
+   </property>
+  </widget>
+  <widget class="QToolBar" name="mainToolBar">
+   <attribute name="toolBarArea">
+    <enum>TopToolBarArea</enum>
+   </attribute>
+   <attribute name="toolBarBreak">
+    <bool>false</bool>
+   </attribute>
+  </widget>
+  <widget class="QStatusBar" name="statusBar"/>
+ </widget>
+ <layoutdefault spacing="6" margin="11"/>
+ <resources>
+  <include location="SeedRiseAdmin.qrc"/>
+ </resources>
+ <connections/>
+</ui>

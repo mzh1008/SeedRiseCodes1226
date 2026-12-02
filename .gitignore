@@ -1,0 +1,70 @@
+# ========== Visual Studio / IDE 缓存（体积杀手）==========
+.vs/
+ipch/
+*.ipch
+*.VC.db
+*.VC.VC.opendb
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.slnx.docstates
+*.rsuser
+*.cache
+
+# C++ 中间文件
+*.pch
+*.pdb
+*.obj
+*.o
+*.iobj
+*.ipdb
+*.tlog
+*.idb
+*.ilk
+*.exp
+*.lastbuildstate
+*.rsp
+*.pgc
+*.pgd
+*.log
+*.tmp
+
+# ========== 编译输出 ==========
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+ARM64/
+CMakeFiles/
+cmake-build-*/
+out/
+*.exe
+*.dll
+*.lib
+*.a
+*.so
+*.dylib
+*.exe.config
+
+# ========== 本项目运行时产物 ==========
+# 录屏/截图输出与画布存档，每次运行都会重新生成
+*.SeedRiseCanvas
+*.bmp
+preview/
+
+# Python 打包输出（PyInstaller）
+SeedRise Python Codes/build/
+SeedRise Python Codes/dist/
+SeedRise Python Codes/*.spec
+*.pkg
+*.pyz
+__pycache__/
+*.pyc
+
+# ========== 其它 ==========
+.idea/
+Thumbs.db
+desktop.ini

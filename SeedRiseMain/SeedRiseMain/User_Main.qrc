@@ -1,0 +1,9 @@
+<RCC>
+  <qresource prefix="User_Main">
+    <file>Resource/7.png</file>
+    <file>Resource/6.png</file>
+    <file>Resource/5.png</file>
+    <file>Resource/4.png</file>
+    <file>Resource/2.png</file>
+  </qresource>
+</RCC>

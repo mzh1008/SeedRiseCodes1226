@@ -1,0 +1,5 @@
+<RCC>
+  <qresource prefix="SeedRiseAdmin">
+    <file>Resource/image.png</file>
+  </qresource>
+</RCC>

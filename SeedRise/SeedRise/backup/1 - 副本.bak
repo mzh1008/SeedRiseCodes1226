@@ -1,0 +1,322 @@
+﻿#include "raylib.h"
+#include <vector>
+#include <cmath>
+#include <cstdlib>
+#include <ctime>
+
+// 粒子结构体
+struct Particle {
+    Vector2 position;      // 位置
+    Vector2 velocity;      // 速度
+    Color color;          // 颜色
+    float size;           // 大小
+    float life;           // 生命周期 (0.0-1.0)
+    float fadeSpeed;      // 消失速度
+    float gravity;        // 重力影响
+};
+
+// 生成随机浮点数
+float RandomFloat(float min, float max) {
+    return min + static_cast<float>(rand()) / (static_cast<float>(RAND_MAX / (max - min)));
+}
+
+// 生成随机颜色
+Color RandomColor() {
+    // 创建一些漂亮的颜色选项
+    Color colors[] = {
+        RED, ORANGE, YELLOW, GREEN, SKYBLUE, BLUE, PURPLE, PINK,
+        {255, 107, 107, 255},  // 亮红色
+        {255, 159, 67, 255},   // 亮橙色
+        {255, 205, 86, 255},   // 亮黄色
+        {72, 187, 120, 255},   // 亮绿色
+        {66, 165, 245, 255},   // 亮蓝色
+        {147, 51, 234, 255},   // 亮紫色
+    };
+    return colors[rand() % (sizeof(colors) / sizeof(colors[0]))];
+}
+
+int main() {
+    Font chineseFont = LoadFont("consola.ttf");
+    // 初始化窗口
+    const int screenWidth = 1200;
+    const int screenHeight = 800;
+    InitWindow(screenWidth, screenHeight, "Particle Test");
+
+    // 初始化随机种子
+    srand(time(NULL));
+
+    // 存储所有粒子的向量
+    std::vector<Particle> particles;
+
+    // 粒子生成参数
+    const int particlesPerClick = 50;  // 每次点击生成的粒子数
+    const float gravity = 0.5f;        // 重力强度
+
+    // 粒子效果类型
+    enum ParticleEffect {
+        FIREWORKS,      // 烟花效果
+        RAIN,           // 下雨效果
+        SNOW,           // 下雪效果
+        MAGIC,          // 魔法效果
+        BUBBLES         // 泡泡效果
+    };
+
+    ParticleEffect currentEffect = FIREWORKS;
+    const char* effectNames[] = { "Rocket Effect", "Rain Effect", "Snow Effect", "Magic Effect", "Pop Effect" };
+
+    // 是否显示调试信息
+    bool showDebug = true;
+
+    // 背景颜色（渐变）
+    Color bgTop = { 240, 255, 255, 255 };      
+    Color bgBottom = { 127, 255, 212, 255 };    
+
+    SetTargetFPS(60);
+
+    // 主游戏循环
+    while (!WindowShouldClose()) {
+        // 获取鼠标位置
+        Vector2 mousePos = GetMousePosition();
+
+        // 鼠标点击生成粒子
+        if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
+            // 根据当前效果生成不同的粒子
+            switch (currentEffect) {
+            case FIREWORKS:
+                // 烟花效果：从点击点向四周爆开
+                for (int i = 0; i < particlesPerClick; i++) {
+                    Particle p;
+                    p.position = mousePos;
+
+                    // 随机角度和速度
+                    float angle = RandomFloat(0, 2 * PI);
+                    float speed = RandomFloat(1.0f, 10.0f);
+                    p.velocity.x = cos(angle) * speed;
+                    p.velocity.y = sin(angle) * speed;
+
+                    p.color = {
+                        static_cast<unsigned char>(RandomFloat(150, 255)),
+                        static_cast<unsigned char>(RandomFloat(200, 255)),
+                        static_cast<unsigned char>(RandomFloat(230, 255)),
+                        200  // 半透明
+                    };
+                    p.size = RandomFloat(2.0f, 8.0f);
+                    p.life = 1.0f;
+                    p.fadeSpeed = RandomFloat(0.005f, 0.02f);
+                    p.gravity = gravity;
+
+                    particles.push_back(p);
+                }
+                break;
+
+            case RAIN:
+                // 下雨效果：从上方生成，向下落
+                for (int i = 0; i < particlesPerClick; i++) {
+                    Particle p;
+                    p.position = { mousePos.x + RandomFloat(-50, 50), mousePos.y - 100 };
+                    p.velocity = { RandomFloat(-1, 1), RandomFloat(3.0f, 8.0f) };
+                    p.color = {
+                        static_cast<unsigned char>(RandomFloat(150, 255)),
+                        static_cast<unsigned char>(RandomFloat(200, 255)),
+                        static_cast<unsigned char>(RandomFloat(230, 255)),
+                        200  // 半透明
+                    };
+                    p.size = RandomFloat(3.0f, 6.0f);
+                    p.life = 1.0f;
+                    p.fadeSpeed = RandomFloat(0.002f, 0.005f);
+                    p.gravity = gravity * 0.5f;
+
+                    particles.push_back(p);
+                }
+                break;
+
+            case SNOW:
+                // 下雪效果：缓慢飘落
+                for (int i = 0; i < particlesPerClick; i++) {
+                    Particle p;
+                    p.position = { mousePos.x + RandomFloat(-50, 50), mousePos.y - 100 };
+                    p.velocity = { RandomFloat(-0.5f, 0.5f), RandomFloat(1.0f, 3.0f) };
+                    p.color = {
+                        static_cast<unsigned char>(RandomFloat(150, 255)),
+                        static_cast<unsigned char>(RandomFloat(200, 255)),
+                        static_cast<unsigned char>(RandomFloat(230, 255)),
+                        200  // 半透明
+                    };
+                    p.size = RandomFloat(2.0f, 6.0f);
+                    p.life = 1.0f;
+                    p.fadeSpeed = RandomFloat(0.001f, 0.003f);
+                    p.gravity = gravity * 0.1f;
+
+                    particles.push_back(p);
+                }
+                break;
+
+            case MAGIC:
+                // 魔法效果：旋转上升然后下落
+                for (int i = 0; i < particlesPerClick; i++) {
+                    Particle p;
+                    p.position = mousePos;
+
+                    float angle = RandomFloat(0, 2 * PI);
+                    float speed = RandomFloat(1.0f, 5.0f);
+                    p.velocity.x = cos(angle) * speed;
+                    p.velocity.y = -RandomFloat(2.0f, 6.0f);  // 向上
+
+                    p.color = {
+                        static_cast<unsigned char>(RandomFloat(150, 255)),
+                        static_cast<unsigned char>(RandomFloat(200, 255)),
+                        static_cast<unsigned char>(RandomFloat(230, 255)),
+                        200  // 半透明
+                    };
+                    p.size = RandomFloat(3.0f, 7.0f);
+                    p.life = 1.0f;
+                    p.fadeSpeed = RandomFloat(0.003f, 0.008f);
+                    p.gravity = -gravity * 0.3f;  // 先向上然后向下
+
+                    particles.push_back(p);
+                }
+                break;
+
+            case BUBBLES:
+                // 泡泡效果：向上飘
+                for (int i = 0; i < particlesPerClick; i++) {
+                    Particle p;
+                    p.position = mousePos;
+
+                    p.velocity = { RandomFloat(-1.5f, 1.5f), RandomFloat(-3.0f, -6.0f) };  // 向上
+                    p.color = {
+                        static_cast<unsigned char>(RandomFloat(150, 255)),
+                        static_cast<unsigned char>(RandomFloat(200, 255)),
+                        static_cast<unsigned char>(RandomFloat(230, 255)),
+                        200  // 半透明
+                    };
+                    p.size = RandomFloat(4.0f, 12.0f);
+                    p.life = 1.0f;
+                    p.fadeSpeed = RandomFloat(0.001f, 0.003f);
+                    p.gravity = -gravity * 0.2f;  // 负重力，向上飘
+
+                    particles.push_back(p);
+                }
+                break;
+            }
+        }
+
+        // 右键切换效果
+        if (IsMouseButtonPressed(MOUSE_RIGHT_BUTTON)) {
+            currentEffect = static_cast<ParticleEffect>((currentEffect + 1) % 5);
+        }
+
+        // 空格键清空所有粒子
+        if (IsKeyPressed(KEY_SPACE)) {
+            particles.clear();
+        }
+
+        // F1键切换调试信息显示
+        if (IsKeyPressed(KEY_F1)) {
+            showDebug = !showDebug;
+        }
+
+        // 更新所有粒子
+        for (size_t i = 0; i < particles.size(); i++) {
+            Particle& p = particles[i];
+
+            // 更新位置
+            p.position.x += p.velocity.x;
+            p.position.y += p.velocity.y;
+
+            // 应用重力
+            p.velocity.y += p.gravity;
+
+            // 减小水平速度（空气阻力）
+            p.velocity.x *= 0.99f;
+
+            // 减小垂直速度（空气阻力）
+            p.velocity.y *= 0.995f;
+
+            // 更新生命周期
+            p.life -= p.fadeSpeed;
+
+            // 如果粒子超出屏幕底部，让它反弹或消失
+            if (p.position.y > screenHeight - p.size) {
+                // 对于某些效果，让粒子反弹
+                if (currentEffect == FIREWORKS || currentEffect == BUBBLES) {
+                    p.position.y = screenHeight - p.size;
+                    p.velocity.y *= -0.6f;  // 反弹并损失能量
+                    p.velocity.x *= 0.8f;   // 水平方向也损失能量
+                }
+            }
+        }
+
+        // 移除生命周期结束的粒子
+        /*particles.erase(
+            std::remove_if(particles.begin(), particles.end(),
+                [](const Particle& p) { return p.life <= 0.0f; }),
+            particles.end()
+        );*/
+
+        // 开始绘制
+        BeginDrawing();
+
+        // 绘制渐变背景
+        for (int y = 0; y < screenHeight; y++) {
+            float t = static_cast<float>(y) / screenHeight;
+            Color bgColor = {
+                static_cast<unsigned char>(bgTop.r * (1 - t) + bgBottom.r * t),
+                static_cast<unsigned char>(bgTop.g * (1 - t) + bgBottom.g * t),
+                static_cast<unsigned char>(bgTop.b * (1 - t) + bgBottom.b * t),
+                255
+            };
+            DrawRectangle(0, y, screenWidth, 1, bgColor);
+        }
+
+        // 绘制所有粒子
+        for (const Particle& p : particles) {
+            // 根据生命周期调整透明度
+            Color particleColor = p.color;
+            particleColor.a = static_cast<unsigned char>(p.life * 255);
+
+            // 绘制粒子（圆形）
+            DrawCircleV(p.position, p.size, particleColor);
+
+            // 对于泡泡效果，添加高光
+            if (currentEffect == BUBBLES) {
+                DrawCircle(p.position.x - p.size * 0.3f,
+                    p.position.y - p.size * 0.3f,
+                    p.size * 0.3f,
+                    Fade(WHITE, p.life * 0.5f));
+            }
+        }
+
+        DrawRectangle(0, 0, screenWidth, 40, Fade(BLACK, 0.7f));
+        DrawTextEx(chineseFont, "Particle Test", Vector2{ 10, 10 }, 25, 3, WHITE);
+        DrawTextEx(chineseFont, TextFormat("Current Effect: %s", effectNames[currentEffect]), Vector2{ 200, 10 }, 25, 3, YELLOW);
+        DrawTextEx(chineseFont, TextFormat("Particle Count: %d", particles.size()), Vector2{ 750, 10 }, 25, 3, GREEN);
+
+        // 绘制操作说明
+        DrawTextEx(chineseFont, "Left: Generate | Right: Change | Space: Clear All | F1: Enable/Disable Infomation",
+            Vector2{ 10, screenHeight - 60 }, 20, 3, LIGHTGRAY);
+
+        // 绘制调试信息（如果启用）
+        if (showDebug) {
+            DrawRectangle(10, 50, 300, 130, Fade(BLACK, 0.5f));
+            DrawTextEx(chineseFont, "Infomation:", Vector2{ 20, 60 }, 25, 3, WHITE);
+            // ... 其他调试信息，同样使用DrawTextEx
+            DrawTextEx(chineseFont, TextFormat("FPS: %d", GetFPS()), Vector2{ 30, 85 }, 25, 3, GREEN);
+            DrawTextEx(chineseFont, TextFormat("Location: (%.0f, %.0f)", mousePos.x, mousePos.y), Vector2{ 30, 105 }, 25, 3, SKYBLUE);
+            DrawTextEx(chineseFont, TextFormat("Memory: %.2f MB",
+                particles.size() * sizeof(Particle) / (1024.0f * 1024.0f)), Vector2{ 30, 125 }, 25, 3, ORANGE);
+            DrawTextEx(chineseFont, TextFormat("Gravity: %.2f", gravity), Vector2{ 30, 145 }, 25, 3, YELLOW);
+        }
+
+        // 绘制鼠标位置提示
+        DrawCircleLines(mousePos.x, mousePos.y, 20, Fade(WHITE, 0.5f));
+        DrawTextEx(chineseFont, "Click Here", Vector2{ mousePos.x - 30, mousePos.y - 40 }, 16, 0, WHITE);
+
+        EndDrawing();
+    }
+    UnloadFont(chineseFont);
+    // 清理并关闭窗口
+    CloseWindow();
+
+    return 0;
+}

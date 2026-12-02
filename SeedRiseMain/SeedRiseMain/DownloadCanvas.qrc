@@ -1,0 +1,5 @@
+<RCC>
+  <qresource prefix="DownloadCanvas">
+    <file>Resource/6.png</file>
+  </qresource>
+</RCC>

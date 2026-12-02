@@ -1,0 +1,8 @@
+<RCC>
+  <qresource prefix="SeedRiseMain">
+    <file>Resource/4.png</file>
+    <file>Resource/2.png</file>
+    <file>Resource/1.png</file>
+    <file>Resource/3.png</file>
+  </qresource>
+</RCC>

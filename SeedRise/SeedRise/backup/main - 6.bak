@@ -1,0 +1,796 @@
+#define _CRT_SECURE_NO_WARNINGS
+#define RAYGUI_IMPLEMENTATION
+#include<iostream>
+extern "C" {
+#include "raylib.h"
+#include "raygui.h"
+}
+#include <vector>
+#include <queue>
+#include <random>
+#include <cmath>
+#include <cstdlib>
+#include <ctime>
+#include <algorithm>  // 添加这个头文件
+#include "CanvasSaving.h"
+
+// 粒子结构体
+struct Particle {
+    Vector2 position;      // 位置
+    Vector2 velocity;      // 速度
+    Color color;          // 颜色
+    float size;           // 大小
+    float life;           // 生命周期 (0.0-1.0)
+    float fadeSpeed;      // 消失速度
+    float gravity;        // 重力影响
+};
+
+// 存储所有像素信息 - 修正：使用vector避免栈溢出
+std::vector<std::vector<Pixel>> pixels;
+
+bool is_color_equal(const Color& x, const Color& y) {
+    return (x.r == y.r) && (x.g == y.g) && (x.b == y.b);
+}
+
+// 生成随机浮点数
+float RandomFloat(float min, float max) {
+    return min + static_cast<float>(rand()) / (static_cast<float>(RAND_MAX / (max - min)));
+}
+
+Color CurrentColor = {250,235,215,255};
+enum Size{SMALL,MODERATE,LARGE};
+Size size = MODERATE;
+const int screenWidth = 1600;
+const int screenHeight = 1200;
+
+bool isvalid(int x,int y){
+    if(x>=0 && y>=0 && x<=screenWidth/10 && y<=screenHeight/10){
+        return true;
+    }
+    return false;
+}
+
+// 生成随机颜色
+Color GetCurrentColor() {
+    //// 创建一些漂亮的颜色选项
+    //Color colors[] = {
+    //    RED, ORANGE, YELLOW, GREEN, SKYBLUE, BLUE, PURPLE, PINK,
+    //    //{255, 107, 107, 255},  // 亮红色
+    //    //{255, 159, 67, 255},   // 亮橙色
+    //    //{255, 205, 86, 255},   // 亮黄色
+    //    //{72, 187, 120, 255},   // 亮绿色
+    //    //{66, 165, 245, 255},   // 亮蓝色
+    //    //{147, 51, 234, 255},   // 亮紫色
+    //};
+    //return colors[rand() % (sizeof(colors) / sizeof(colors[0]))];
+    return CurrentColor;
+}
+Color GetRandomGreen(){
+    // 创建一些漂亮的颜色选项
+    unsigned char g = static_cast<unsigned char> (rand()%51+150);
+    unsigned char r = static_cast<unsigned char> (rand()%51+50);
+    unsigned char b = static_cast<unsigned char> (rand()%51);
+    Color cc{r,g,b,255};
+    return cc;
+}
+Color GetRandomFlower(){
+    unsigned char g = static_cast<unsigned char> (rand()%101);
+    unsigned char r = static_cast<unsigned char> (rand()%56+200);
+    unsigned char b = static_cast<unsigned char> (rand()%201);
+    Color cc{r,g,b,255};
+    return cc;
+}
+
+bool iswater(Color c){
+    bool judge=(c.r==88&&c.g==195&&c.b==224&&c.a==255);
+    return judge;
+}
+
+bool issand(Color c){
+    bool judge=(c.r==250&&c.g==235&&c.b==215&&c.a==255);
+    return judge;
+}
+
+bool isseed(Color c){
+    bool judge = (c.r==153&&c.g==204&&c.b==255&&c.a==255);
+    return judge;
+}
+
+bool isleaf(Color c){
+    bool judge = (c.g > 150 && c.r < 100 && c.b < 100);
+    return judge;
+}
+
+bool isflower(Color c){
+    bool judge = (c.r>=200 && c.g<=100 && c.b<=200);
+    return judge;
+}
+
+bool iswall(Color c){
+    bool judge=(c.r==71&&c.g==71&&c.b==71&&c.a==255);
+    return judge;
+}
+
+bool can_grow(int x,int y){
+    int dx[8] = {0,0,1,-1,1,-1,1,-1};
+    int dy[8] = {1,-1,0,0,1,-1,-1,1};
+    int newx , newy;
+    int cnt=0;
+    if(isleaf(pixels[x][y].color)){
+        for(int i=0;i<8;i++){
+            newx=x+dx[i];
+            newy=y+dy[i];
+            if(isvalid(newx,newy)&&(pixels[newx][newy].is_used||isleaf(pixels[newx][newy].color)||isflower(pixels[newx][newy].color))){
+                ++cnt;
+            }
+            if(cnt>4) return false;
+        }
+        return true;
+    }
+    return false;
+}
+
+int main(int argc, char* argv[]) {
+    std::string username = argv[1];
+
+    // 初始化窗口
+    InitWindow(screenWidth + 200, screenHeight, "SeedRise");
+
+    // 加载字体
+    Font chineseFont = LoadFont("consola.ttf");
+    if (chineseFont.texture.id == 0) {
+        // 如果加载失败，使用默认字体
+        chineseFont = GetFontDefault();
+    }
+
+    // 初始化随机种子
+    srand(time(NULL));
+
+    // 存储所有粒子的向量
+    std::vector<Particle> particles;
+
+    pixels.resize(screenWidth + 5, std::vector<Pixel>(screenHeight + 5));
+
+    // 粒子生成参数
+    const int particlesPerClick = 5;
+    const float gravity = 0.5f;
+
+    // 是否显示调试信息
+    bool showDebug = true;
+
+    // 背景颜色（渐变）
+    Color bgTop = { 240, 255, 255, 255 };
+    Color bgBottom = { 127, 255, 212, 255 };
+
+    SetTargetFPS(60);
+
+    // 主游戏循环
+    while (!WindowShouldClose()) {
+        // 获取鼠标位置
+        Vector2 mousePos = GetMousePosition();
+
+        // 鼠标点击生成粒子，粒子非种子，连续下落
+        if(size==SMALL){
+            if (IsMouseButtonDown(MOUSE_LEFT_BUTTON) && !pixels[mousePos.x/10][mousePos.y/10].is_used && !is_color_equal(GetCurrentColor(),{ 153,204,255,255 })) {
+                int x = static_cast<int>(mousePos.x/10);
+                int y = static_cast<int>(mousePos.y/10);
+
+                // 确保在边界内
+                if (isvalid(x,y)) {
+                    if(!pixels[x][y].is_used){
+                        pixels[x][y].is_used = true;
+                        pixels[x][y].color = GetCurrentColor();
+                    }
+                }
+            }
+            // 鼠标点击生成粒子，粒子是种子，单击下落
+            else if(IsMouseButtonPressed(MOUSE_LEFT_BUTTON) && !pixels[mousePos.x/10][mousePos.y/10].is_used && is_color_equal(GetCurrentColor(),{ 153,204,255,255 })){
+                int x = static_cast<int>(mousePos.x/10);
+                int y = static_cast<int>(mousePos.y/10);
+
+                // 确保在边界内
+                if (isvalid(x,y)) {
+                    if(!pixels[x][y].is_used){
+                        pixels[x][y].is_used = true;
+                        pixels[x][y].color = GetCurrentColor();
+                    }
+                }
+            }
+        }
+        else if(size==MODERATE){
+            if (IsMouseButtonDown(MOUSE_LEFT_BUTTON) && !pixels[mousePos.x/10][mousePos.y/10].is_used && !is_color_equal(GetCurrentColor(),{ 153,204,255,255 })) {
+                if(iswall(GetCurrentColor())){
+                    int dx[13] = {0,0,0,1,-1,1,-1,1,-1,2,-2,0,0};
+                    int dy[13] = {0,1,-1,0,0,1,-1,-1,1,0,0,2,-2};
+                    for (int i = 0; i < 13; i++) {
+                        int x = static_cast<int>(mousePos.x/10 + dx[i]);
+                        int y = static_cast<int>(mousePos.y/10 + dy[i]);
+
+                        // 确保在边界内
+                        if (isvalid(x,y)) {
+                            if(!pixels[x][y].is_used){
+                                pixels[x][y].is_used = true;
+                                pixels[x][y].color = GetCurrentColor();
+                            }
+                        }
+                    }
+                }
+                else {
+                    for (int i = 0; i < particlesPerClick * 1; i++) {
+                        int x = static_cast<int>(RandomFloat(mousePos.x / 10 - 1,mousePos.x / 10 + 1));
+                        int y = static_cast<int>(RandomFloat(mousePos.y / 10 + 1,mousePos.y / 10 + 3));
+
+                        // 确保在边界内
+                        if (isvalid(x,y)) {
+                            if(!pixels[x][y].is_used){
+                                pixels[x][y].is_used = true;
+                                pixels[x][y].color = GetCurrentColor();
+                            }
+                        }
+                    }
+                }
+            }
+            // 鼠标点击生成粒子，粒子是种子，单击下落
+            else if(IsMouseButtonPressed(MOUSE_LEFT_BUTTON) && !pixels[mousePos.x/10][mousePos.y/10].is_used && is_color_equal(GetCurrentColor(),{ 153,204,255,255 })){
+                for (int i = 0; i < particlesPerClick / 2 + 1; i++) {
+                    int x = static_cast<int>(RandomFloat(mousePos.x / 10 - 1,mousePos.x / 10 + 1));
+                    int y = static_cast<int>(RandomFloat(mousePos.y / 10 + 1,mousePos.y / 10 + 3));
+
+                    // 确保在边界内
+                    if (isvalid(x,y)) {
+                        if(!pixels[x][y].is_used){
+                            pixels[x][y].is_used = true;
+                            pixels[x][y].color = GetCurrentColor();
+                        }
+                    }
+                }
+            }
+        }
+        
+        else if(size==LARGE){
+            if (IsMouseButtonDown(MOUSE_LEFT_BUTTON) && !pixels[mousePos.x/10][mousePos.y/10].is_used && !is_color_equal(GetCurrentColor(),{ 153,204,255,255 })) {
+                if(iswall(GetCurrentColor())){
+                    for (int i = -3; i <= 3; i++) {
+                        for(int j = -3+abs(i); j <= 3-abs(i); j++) {
+                            int x = static_cast<int>(mousePos.x / 10 + i);
+                            int y = static_cast<int>(mousePos.y / 10 + j);
+
+                            // 确保在边界内
+                            if (isvalid(x,y)) {
+                                if(!pixels[x][y].is_used){
+                                    pixels[x][y].is_used = true;
+                                    pixels[x][y].color = GetCurrentColor();
+                                }
+                            }
+                        }
+                    }
+
+                }
+                else{
+                    for (int i = 0; i < particlesPerClick * 3; i++) {
+                        int x = static_cast<int>(RandomFloat(mousePos.x / 10 - 3,mousePos.x / 10 + 3));
+                        int y = static_cast<int>(RandomFloat(mousePos.y / 10 + 1,mousePos.y / 10 + 4));
+
+                        // 确保在边界内
+                        if (isvalid(x,y)) {
+                            if(!pixels[x][y].is_used){
+                                pixels[x][y].is_used = true;
+                                pixels[x][y].color = GetCurrentColor();
+                            }
+                        }
+                    }
+                }
+            }
+            // 鼠标点击生成粒子，粒子是种子，单击下落
+            else if(IsMouseButtonPressed(MOUSE_LEFT_BUTTON) && !pixels[mousePos.x/10][mousePos.y/10].is_used && is_color_equal(GetCurrentColor(),{ 153,204,255,255 })){
+                for (int i = 0; i < particlesPerClick * 3; i++) {
+                    int x = static_cast<int>(RandomFloat(mousePos.x / 10 - 3,mousePos.x / 10 + 3));
+                    int y = static_cast<int>(RandomFloat(mousePos.y / 10 + 1,mousePos.y / 10 + 4));
+
+                    // 确保在边界内
+                    if (isvalid(x,y)) {
+                        if(!pixels[x][y].is_used){
+                            pixels[x][y].is_used = true;
+                            pixels[x][y].color = GetCurrentColor();
+                        }
+                    }
+                }
+            }
+        }
+        
+        // 空格键清空所有像素
+        if (IsKeyPressed(KEY_SPACE)) {
+            for (int x = 0; x < screenWidth / 10 + 5; x++) {
+                for (int y = 0; y < screenHeight / 10 + 5; y++) {
+                    pixels[x][y].is_used = false;
+                    pixels[x][y].color = { 0, 0, 0, 0 };
+                }
+            }
+        }
+
+        // F1键切换调试信息显示
+        if (IsKeyPressed(KEY_F1)) {
+            showDebug = !showDebug;
+        }
+
+        // 更新所有像素 - 改进的沙子物理
+        // 从下往上，从左往右遍历
+        for (int y = screenHeight / 10 - 2; y >= 0; y--) {
+            for (int x = 0; x < screenWidth / 10; x++) {
+                if (pixels[x][y].is_used&&!isleaf(pixels[x][y].color)&&!isflower(pixels[x][y].color)&&!iswall(pixels[x][y].color)) {
+                    if (!pixels[x][y + 1].is_used) {
+                        // 移动到下方
+                        pixels[x][y+1] = pixels[x][y];
+                        pixels[x][y] = { false, {0, 0, 0, 0} };
+                    }//遇水沉底不悬浮
+                    else if(!iswater(pixels[x][y].color)&&iswater(pixels[x][y + 1].color)){
+                        std::swap(pixels[x][y+1].color, pixels[x][y].color);
+                    }
+                    else{
+                        //如果是叶子，花瓣，不下落了，挺住，向左上和右上长
+                        if(isleaf(pixels[x][y].color)||isseed(pixels[x][y].color)||isflower(pixels[x][y].color)){
+                            if(isleaf(pixels[x][y].color)||isflower(pixels[x][y].color)){
+                                continue;
+                            }
+                        }
+                        //如果是水，那么左右摆动
+                        else if(iswater(pixels[x][y].color)){
+                            int random=rand()%2;//随机数：0向右；1向左
+                            int tempx=x,tempy=y;
+                            if(random==0){
+                                //向右移动
+                                while(tempx+1<=screenWidth/10&&!pixels[tempx+1][tempy].is_used&&pixels[tempx][tempy+1].is_used){
+                                    pixels[tempx+1][tempy] = pixels[tempx][tempy];
+                                    pixels[tempx][tempy] = { false, {0, 0, 0, 0} };
+                                    ++tempx;
+                                }
+                            }
+                            else {
+                                while(tempx-1>=0&&!pixels[tempx-1][tempy].is_used&&pixels[tempx][tempy+1].is_used){
+                                    //向左移动
+                                    pixels[tempx-1][tempy] = pixels[tempx][tempy];
+                                    pixels[tempx][tempy] = { false, {0, 0, 0, 0} };
+                                    --tempx;
+                                }
+                            }
+                        }
+                        else{
+                            //不是水，那么自然向左下和右下填充
+                            // 检查正下方
+                            if (!pixels[x][y + 1].is_used) {
+                                // 移动到下方
+                                pixels[x][y + 1] = pixels[x][y];
+                                pixels[x][y] = { false, {0, 0, 0, 0} };
+                            }
+                            // 检查左下方
+                            else if (x > 1 && (!pixels[x - 1][y + 1].is_used || iswater(pixels[x-1][y+1].color))) {
+                                if(iswater(pixels[x-1][y+1].color)){
+                                    std::swap(pixels[x - 1][y + 1], pixels[x][y]);
+                                }
+                                else{
+                                    pixels[x - 1][y + 1] = pixels[x][y];
+                                    pixels[x][y] = { false, {0, 0, 0, 0} };
+                                }
+                            }
+                            // 检查右下方
+                            else if (x < screenWidth/10 - 1 && (!pixels[x + 1][y + 1].is_used || iswater(pixels[x+1][y+1].color))) {
+                                if(iswater(pixels[x+1][y+1].color)){
+                                    std::swap(pixels[x + 1][y + 1], pixels[x][y]);
+                                }
+                                else{
+                                    pixels[x + 1][y + 1] = pixels[x][y];
+                                    pixels[x][y] = { false, {0, 0, 0, 0} };
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        for(int y=screenHeight / 10;y >= 0; y--){
+            for(int x = 0; x < screenWidth / 10; x++){
+                if(iswater(pixels[x][y].color)&&rand()%100<10){
+                    const int dx[8]={0,0,1,-1,1,-1,1,-1};
+                    const int dy[8]={1,-1,0,0,1,-1,-1,1};
+                    int newx,newy;
+                    for(int i=0;i<8;i++){
+                        newx=x+dx[i];
+                        newy=y+dy[i];
+                        if(isvalid(newx,newy)){
+                            if(isleaf(pixels[newx][newy].color)||isflower(pixels[newx][newy].color)){
+                                if(rand()%100<50)
+                                    pixels[x][y].color=GetRandomGreen();
+                                else{
+                                    pixels[x][y].color={0,0,0,0};
+                                    pixels[x][y].is_used=false;
+                                }
+                            }
+                        }
+                    }
+                }
+                // if (can_grow(x,y)&&rand() % 100 < 30) { // 30%的概率种子变成树叶
+                //     pixels[x][y].color = GetRandomGreen() ;
+                // }
+                // else {
+                //     pixels[x][y].color = {0, 0, 0, 0};
+                //     pixels[x][y].is_used = false;
+                // }
+            }
+        }
+        // 种子生长树叶系统
+        for (int y = screenHeight / 10; y >= 0; y--) {
+            for (int x = 0; x < screenWidth / 10; x++) {
+                if (isseed(pixels[x][y].color)) {
+                    // 检查种子周围的8个方向
+                    const int dirX[8] = { -1, 0, 1, -1, 1, -1, 0, 1 };
+                    const int dirY[8] = { -1, -1, -1, 0, 0, 1, 1, 1 };
+                    bool hasAdjacentSeed = false;
+                    
+                    // 检查是否有相邻的固体（沙子）
+                    for (int d = 0; d < 8; d++) {
+                        int nx = x + dirX[d];
+                        int ny = y + dirY[d];
+                        
+                        if (isvalid(nx,ny)) {
+                            Color neighborColor = pixels[nx][ny].color;
+                            if (issand(neighborColor) || isleaf(neighborColor)) { // 已有的树叶
+                                hasAdjacentSeed = true;
+                                break;
+                            }
+                        }
+                    }
+                    
+                    // 如果有相邻沙子，种子可以生长
+                    if (hasAdjacentSeed) {
+                        // 概率生长（避免一次性长太多）
+                        if (rand() % 100 < 3) { // 3%的概率每帧生长
+                            // 尝试向上、左上、右上生长树叶
+                            std::vector<std::pair<int, int>> growPositions = {
+                                {x, y-1},     // 正上方
+                                {x-1, y-1},   // 左上方
+                                {x+1, y-1},   // 右上方
+                                {x-2, y-1},   // 左上第二个
+                                {x+2, y-1},   // 右上第二个
+                                {x, y-2},     // 上方第二个
+                                {x-1, y-2},   // 左上第三个
+                                {x+1, y-2}    // 右上第三个
+                            };
+                            
+                            // 随机选择1-3个位置生长
+                            int growCount = rand() % 3 + 1;
+                            //对上面的八个方向随机排序
+                            std::random_device rd;
+                            std::mt19937 g(rd());
+                            std::shuffle(growPositions.begin(), growPositions.end(),g); 
+                            
+                            for (int i = 0; i < growCount ; i++) { 
+                                //因为方向是随机排序的，所以取前三个就是取到八个里面任意三个
+                                int gx = growPositions[i].first; 
+                                int gy = growPositions[i].second;
+                                //记录生长位移指标
+                                
+                                if (isvalid(gx,gy)) { //界内
+                                    if (!pixels[gx][gy].is_used) {
+                                        // 生成随机的绿色树叶颜色
+                                        pixels[gx][gy].is_used = true;
+                                        pixels[gx][gy].color = GetRandomGreen() ;
+                                    }
+                                }
+                            }
+                            
+                            // 种子本身也可能变成树叶的一部分
+                            if (rand() % 100 < 30) { // 30%的概率种子变成树叶
+                                pixels[x][y].color = GetRandomGreen() ;
+                            }
+                            else {
+                                pixels[x][y].color = {0, 0, 0, 0};
+                                pixels[x][y].is_used = false;
+                            }
+                        }
+                    }
+                }
+                // 已有的树叶可以继续扩展（蔓延）
+                if (isleaf(pixels[x][y].color)) { // 识别各种绿色作为树叶
+                    int height=0;
+                    int dx[8]={0,0,1,-1,1,-1,1,-1};
+                    int dy[8]={1,-1,0,0,1,-1,-1,1};
+                    int dir=rand()%8;
+                    int newx,newy;
+                    for(int k=y+1;k<screenHeight/10;k++){
+                        if(issand(pixels[x][k].color)){
+                            height=k-y;
+                            break;
+                        }
+                    }
+                    if(height>=15 && rand() % 100 < 1){
+                        newx=x+dx[dir];
+                        newy=y+dy[dir];
+                        if(isvalid(newx,newy)&&!pixels[newx][newy].is_used){
+                            int nx,ny;
+                            int cnt=0;
+                            for(int i=0;i<8;i++){
+                                nx=x+dx[i];
+                                ny=y+dy[i];
+                                if(isvalid(nx,ny)&&pixels[nx][ny].is_used||isleaf(pixels[nx][ny].color)||isflower(pixels[nx][ny].color)){
+                                    ++cnt;
+                                }
+                            }
+                            if(cnt<4) {
+                                pixels[newx][newy].color=GetRandomFlower();
+                                pixels[newx][newy].is_used = true;
+                            }
+                        }
+                    }
+                    // 树叶有概率向周围蔓延
+                    if (rand() % 100 < 5 && rand() % 100 < 5 ) { // 0.25%的概率每帧蔓延
+                        std::vector<std::pair<int, int>> growPositions = {
+                            {x, y-1},   
+                            {x-1, y-1},  
+                            {x+1, y-1},   
+                            {x-1, y},   
+                            {x+1, y},   
+                            {x, y+1},     
+                            {x-1, y+1}, 
+                            {x+1, y+1}    
+                        };
+                        
+                        // 随机选择1-3个位置生长
+                        int growCount = rand() % 3 + 1;
+                        //对上面的八个方向随机排序
+                        std::random_device rd;
+                        std::mt19937 g(rd());
+                        std::shuffle(growPositions.begin(), growPositions.end(),g); 
+                        // const int dirX[4] = { -1, 1, 0, 0 };
+                        // const int dirY[4] = { 0, 0, -1, 1 };
+                        
+                        // int dir = rand() % 4;
+                        // int nx = x + dirX[dir];
+                        // int ny = y + dirY[dir];
+                        if(can_grow(x,y)){
+                            for(int i=0;i<growCount;i++){
+                                int nx = x + growPositions[i].first;
+                                int ny = y + growPositions[i].second;
+                                if (isvalid(nx,ny)&&!pixels[nx][ny].is_used) {
+                                    // 复制当前树叶颜色并稍微变化
+                                    Color currentLeaf = pixels[x][y].color;
+                                    Color newLeaf = {
+                                        static_cast<unsigned char>(std::max(0, std::min(255, (int)currentLeaf.r + (rand() % 21 - 10)))),
+                                        static_cast<unsigned char>(std::max(150, std::min(200, (int)currentLeaf.g + (rand() % 21 - 10)))),
+                                        static_cast<unsigned char>(std::max(0, std::min(100, (int)currentLeaf.b + (rand() % 21 - 10)))),
+                                        255
+                                    };
+                                    
+                                    pixels[nx][ny].is_used = true;
+                                    pixels[nx][ny].color = newLeaf;
+                                }
+                            }
+                        }
+                        // 确保蔓延方向在边界内且不是向上太多（避免无限向上生长）
+                        // if (nx >= 0 && nx < screenWidth / 10 && ny >= 0 && ny < screenHeight / 10 && ny > y - 5) {
+                        //     if (!pixels[nx][ny].is_used) {
+                        //         // 复制当前树叶颜色并稍微变化
+                        //         Color currentLeaf = pixels[x][y].color;
+                        //         Color newLeaf = {
+                        //             static_cast<unsigned char>(std::max(0, std::min(255, (int)currentLeaf.r + (rand() % 21 - 10)))),
+                        //             static_cast<unsigned char>(std::max(150, std::min(200, (int)currentLeaf.g + (rand() % 21 - 10)))),
+                        //             static_cast<unsigned char>(std::max(0, std::min(100, (int)currentLeaf.b + (rand() % 21 - 10)))),
+                        //             255
+                        //         };
+                                
+                        //         pixels[nx][ny].is_used = true;
+                        //         pixels[nx][ny].color = newLeaf;
+                        //     }
+                        // }
+                    }
+                }
+            }
+        }
+
+        // 开始更新方块相互作用
+        // for (int y = screenHeight / 10; y >= 0; y--) {
+        //     for (int x = screenWidth / 10; x >= 0; x--) {
+        //         if (pixels[x][y].is_used) {
+        //             // 检查正下方
+        //             if (!pixels[x][y + 1].is_used) {
+        //                 // 移动到下方
+        //                 if (is_color_equal(pixels[x][y].color, pixels[x][y + 1].color)) {
+        //                     pixels[x][y] = { false, {0, 0, 0, 0} };
+        //                 }
+        //             }
+                    
+        //         }
+        //     }
+        // }
+
+
+        // 开始绘制
+        BeginDrawing();
+
+        // 绘制渐变背景
+        for (int y = 0; y < screenHeight; y++) {
+            float t = static_cast<float>(y) / screenHeight;
+            Color bgColor = {
+                static_cast<unsigned char>(bgTop.r * (1 - t) + bgBottom.r * t),
+                static_cast<unsigned char>(bgTop.g * (1 - t) + bgBottom.g * t),
+                static_cast<unsigned char>(bgTop.b * (1 - t) + bgBottom.b * t),
+                255
+            };
+            DrawRectangle(0, y, screenWidth, 1, bgColor);
+            // DrawRectangle(0,y,screenWidth,1,{255,255,255,255});
+        }
+
+        // 绘制右侧白边
+        {
+            Color bgColor = { 255, 255, 255, 255 };
+            DrawRectangle(screenWidth, 0, 200, screenHeight, bgColor);
+        }
+        
+        GuiSetStyle(DEFAULT, TEXT_SIZE, 35);  // 设置字体大小
+
+        if (GuiButton(Rectangle{ 1600, 20, 60, 60 }, "S")) {
+            size = SMALL;
+            std::cout << "Small Button clicked!" << std::endl;
+        }
+
+        if (GuiButton(Rectangle{ 1670, 20, 60, 60 }, "M")) {
+            size = MODERATE;
+            std::cout << "Moderate Button clicked!" << std::endl;
+        }
+
+        if (GuiButton(Rectangle{ 1740, 20, 60, 60 }, "L")) {
+            size = LARGE;
+            std::cout << "Large Button clicked!" << std::endl;
+        }
+
+        if (GuiButton(Rectangle{ 1650, 100, 100, 50 }, "Sand")) {
+            CurrentColor = Color{ 250,235,215,255 };
+            std::cout << "Sand Button clicked!" << std::endl;
+        }
+
+        if (GuiButton(Rectangle{ 1650, 200, 100, 50 }, "Water")) {
+            CurrentColor = Color{ 88,195,224,255 };
+            std::cout << "Water Button clicked!" << std::endl;
+        }
+
+        if (GuiButton(Rectangle{ 1650, 300, 100, 50 }, "Seed")) {
+            CurrentColor = Color{ 153,204,255,255 };
+            std::cout << "Seed Button clicked!" << std::endl;
+        }
+
+        if (GuiButton(Rectangle{ 1650, 400, 100, 50 }, "Stone")) {
+            CurrentColor = Color{ 211,211,211,255 };
+            std::cout << "Stone Button clicked!" << std::endl;
+        }
+
+        if (GuiButton(Rectangle{ 1650, 500, 100, 50 }, "Wall")) {
+            CurrentColor = Color{ 71,71,71,255 };
+            std::cout << "Wall Button clicked!" << std::endl;
+        }
+
+        if (GuiButton(Rectangle{ 1650, 800, 100, 50 }, "Save")) {
+            Canvas canvas1(pixels);
+            canvas1.SaveToFile(username + ".SeedRiseCanvas");
+            std::cout << "Save Button clicked!" << std::endl;
+        }
+
+        if (GuiButton(Rectangle{ 1650, 900, 100, 50 }, "Load")) {
+            Canvas canvas1(username + ".SeedRiseCanvas");
+            pixels = canvas1.LoadFromFile();
+            std::cout << "Load Button clicked!" << std::endl;
+        }
+
+        // 替换原来的绘制所有像素部分
+        for (int x = 0; x < screenWidth / 10; x++) {
+            for (int y = 0; y < screenHeight / 10; y++) {
+                if (pixels[x][y].is_used) {
+                    Color cellColor = pixels[x][y].color;
+
+                    // 检查是否是树叶颜色（绿色系）
+                    bool isLeaf = isleaf(cellColor);
+                    
+                    
+                    if (isLeaf) {
+                        // 叶子：绘制为离散的像素点
+                        // 为每个叶子格子生成固定的像素点分布模式
+                        int patternSeed = (x * 37 + y * 23) % 100; // 使用位置生成固定种子
+                        
+                        // 基于固定种子决定绘制哪些像素点
+                        for (int py = 0; py < 10; py++) {
+                            for (int px = 0; px < 10; px++) {
+                                // 使用固定的规则决定是否绘制这个像素
+                                // 这样可以保证每帧绘制相同的像素点，避免闪烁
+                                int pixelIndex = py * 10 + px;
+                                int patternValue = (patternSeed + pixelIndex * 17) % 100;
+                                
+                                // 大约绘制3/4的像素点，形成离散效果
+                                if (patternValue < 75) {
+                                    int drawX = x * 10 + px;
+                                    int drawY = y * 10 + py;
+                                    
+                                    if (drawX < screenWidth && drawY < screenHeight) {
+                                        // 使用存储的固定颜色，不随机变化
+                                        DrawPixel(drawX, drawY, cellColor);
+                                    }
+                                }
+                            }
+                        }
+                        
+                        // 可选：添加少量固定的散点，增强叶子效果
+                        if ((x + y) % 4 == 0) { // 每4个格子添加一些散点
+                            for (int i = 0; i < 3; i++) {
+                                int offsetX = ((patternSeed + i * 13) % 7) - 3;
+                                int offsetY = ((patternSeed + i * 19) % 7) - 3;
+                                int drawX = x * 10 + 5 + offsetX;
+                                int drawY = y * 10 + 5 + offsetY;
+                                
+                                if (drawX >= 0 && drawX < screenWidth && 
+                                    drawY >= 0 && drawY < screenHeight) {
+                                    DrawPixel(drawX, drawY, cellColor);
+                                }
+                            }
+                        }
+                    }
+                    else {
+                        // 其他材质：正常绘制10×10方块
+                        for (int dx = 0; dx < 10; dx++) {
+                            for (int dy = 0; dy < 10; dy++) {
+                                int px = x * 10 + dx;
+                                int py = y * 10 + dy;
+                                if (px < screenWidth && py < screenHeight) {
+                                    DrawPixel(px, py, cellColor);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 计算已使用的像素数量
+        int pixelCount = 0;
+        for (int x = 0; x < screenWidth / 10; x++) {
+            for (int y = 0; y < screenHeight / 10; y++) {
+                if (pixels[x][y].is_used) {
+                    pixelCount++;
+                }
+            }
+        }
+
+        // 绘制UI
+        DrawRectangle(0, 0, screenWidth, 40, Fade(BLACK, 0.7f));
+        DrawTextEx(chineseFont, "Pixel Sand Simulation", Vector2{ 10, 10 }, 25, 3, WHITE);
+        DrawTextEx(chineseFont, TextFormat("Pixel Count: %d", pixelCount), Vector2{ 750, 10 }, 25, 3, GREEN);
+
+        // 绘制操作说明
+        DrawTextEx(chineseFont, "Left Click: Add Pixel | Space: Clear All | F1: Toggle Info",
+            Vector2{ 10, screenHeight - 60 }, 20, 3, LIGHTGRAY);
+
+        // 绘制调试信息
+        if (showDebug) {
+            DrawRectangle(10, 50, 360, 160, Fade(BLACK, 0.5f));
+            DrawTextEx(chineseFont, "Information:", Vector2{ 20, 60 }, 25, 3, WHITE);
+            DrawTextEx(chineseFont, TextFormat("FPS: %d", GetFPS()), Vector2{ 30, 85 }, 25, 3, GREEN);
+            DrawTextEx(chineseFont, TextFormat("Mouse: (%.0f, %.0f)", mousePos.x, mousePos.y), Vector2{ 30, 110 }, 25, 3, SKYBLUE);
+            DrawTextEx(chineseFont, TextFormat("Grid: (%d, %d)",
+                static_cast<int>(mousePos.x / 10), static_cast<int>(mousePos.y / 10)), Vector2{ 30, 135 }, 25, 3, ORANGE);
+            DrawTextEx(chineseFont, TextFormat("Total Cells: %d", screenWidth / 10 * screenHeight / 10), Vector2{ 30, 160 }, 25, 3, YELLOW);
+        }
+
+        // 绘制鼠标位置提示
+        int gridX = static_cast<int>(mousePos.x / 10);
+        int gridY = static_cast<int>(mousePos.y / 10);
+        DrawRectangleLines(gridX * 10, gridY * 10, 10, 10, Fade(WHITE, 0.5f));
+        //DrawTextEx(chineseFont, "Click to add", Vector2{ mousePos.x - 40, mousePos.y - 40 }, 16, 0, WHITE);
+
+        EndDrawing();
+    }
+
+    // 清理并关闭窗口
+    if (chineseFont.texture.id != 0 && chineseFont.texture.id != GetFontDefault().texture.id) {
+        UnloadFont(chineseFont);
+    }
+    CloseWindow();
+
+    return 0;
+}

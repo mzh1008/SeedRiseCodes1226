@@ -1,0 +1,4 @@
+启动脚本：
+服务端：SeedRiseCodes1226\Test\Test\Server\SeedRiseServer.exe
+应用端：SeedRiseCodes1226\Test\Test\Game\SeedRiseMain.exe
+依赖包：raylib & raygui

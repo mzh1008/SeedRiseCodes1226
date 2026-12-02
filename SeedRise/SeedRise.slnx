@@ -1,0 +1,7 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Project Path="SeedRise/SeedRise.vcxproj" Id="212234cb-886a-495f-8e18-327180dc6629" />
+</Solution>

@@ -1,0 +1,280 @@
+﻿// main.cpp
+#define _CRT_SECURE_NO_WARNINGS
+#define RAYGUI_IMPLEMENTATION
+#include<iostream>
+extern "C" {
+#include "raylib.h"
+#include "raygui.h"
+}
+#include <vector>
+#include <cmath>
+#include <cstdlib>
+#include <ctime>
+#include <algorithm>  // 添加这个头文件
+
+// 粒子结构体
+struct Particle {
+    Vector2 position;     // 位置
+    Vector2 velocity;     // 速度
+    Color color;          // 颜色
+    float size;           // 大小
+    float life;           // 生命周期 (0.0-1.0)
+    float fadeSpeed;      // 消失速度
+    float gravity;        // 重力影响
+};
+
+// 像素结构体
+struct Pixel {
+    bool is_used = false;
+    Color color = { 0,0,0,0 };          // 颜色
+};
+
+bool is_color_equal(const Color& x, const Color& y) {
+    return (x.r == y.r) && (x.g == y.g) && (x.b == y.b);
+}
+
+// 生成随机浮点数
+float RandomFloat(float min, float max) {
+    return min + static_cast<float>(rand()) / (static_cast<float>(RAND_MAX / (max - min)));
+}
+
+Color CurrentColor;
+
+// 生成随机颜色
+Color GetCurrentColor() {
+    //// 创建一些漂亮的颜色选项
+    //Color colors[] = {
+    //    RED, ORANGE, YELLOW, GREEN, SKYBLUE, BLUE, PURPLE, PINK,
+    //    //{255, 107, 107, 255},  // 亮红色
+    //    //{255, 159, 67, 255},   // 亮橙色
+    //    //{255, 205, 86, 255},   // 亮黄色
+    //    //{72, 187, 120, 255},   // 亮绿色
+    //    //{66, 165, 245, 255},   // 亮蓝色
+    //    //{147, 51, 234, 255},   // 亮紫色
+    //};
+    //return colors[rand() % (sizeof(colors) / sizeof(colors[0]))];
+    return CurrentColor;
+}
+
+int main() {
+    const int screenWidth = 1600;
+    const int screenHeight = 1200;
+
+    // 初始化窗口
+    InitWindow(screenWidth + 200, screenHeight, "SeedRise");
+
+    // 加载字体
+    Font chineseFont = LoadFont("consola.ttf");
+    if (chineseFont.texture.id == 0) {
+        // 如果加载失败，使用默认字体
+        chineseFont = GetFontDefault();
+    }
+
+    // 初始化随机种子
+    srand(time(NULL));
+
+    // 存储所有粒子的向量
+    std::vector<Particle> particles;
+
+    // 存储所有像素信息 - 修正：使用vector避免栈溢出
+    std::vector<std::vector<Pixel>> pixels;
+    pixels.resize(screenWidth + 5, std::vector<Pixel>(screenHeight + 5));
+
+    // 粒子生成参数
+    const int particlesPerClick = 3;
+    const float gravity = 0.5f;
+
+    // 是否显示调试信息
+    bool showDebug = true;
+
+    // 背景颜色（渐变）
+    Color bgTop = { 240, 255, 255, 255 };
+    Color bgBottom = { 127, 255, 212, 255 };
+
+    SetTargetFPS(60);
+
+    // 主游戏循环
+    while (!WindowShouldClose()) {
+        // 获取鼠标位置
+        Vector2 mousePos = GetMousePosition();
+
+        // 鼠标点击生成粒子
+        if (IsMouseButtonDown(MOUSE_LEFT_BUTTON)) {
+            for (int i = 0; i < particlesPerClick; i++) {
+                int x = static_cast<int>(mousePos.x / 10);
+                int y = static_cast<int>(mousePos.y / 10);
+
+                // 确保在边界内
+                if (x >= 0 && x < screenWidth / 10 && y >= 0 && y < screenHeight / 10) {
+                    pixels[x][y].is_used = true;
+                    pixels[x][y].color = GetCurrentColor();
+                }
+            }
+        }
+        
+        // 空格键清空所有像素
+        if (IsKeyPressed(KEY_SPACE)) {
+            for (int x = 0; x < screenWidth / 10 + 5; x++) {
+                for (int y = 0; y < screenHeight / 10 + 5; y++) {
+                    pixels[x][y].is_used = false;
+                    pixels[x][y].color = { 0, 0, 0, 0 };
+                }
+            }
+        }
+
+        // F1键切换调试信息显示
+        if (IsKeyPressed(KEY_F1)) {
+            showDebug = !showDebug;
+        }
+
+        // 更新所有像素 - 改进的沙子物理
+        // 从下往上，从左往右遍历
+        for (int y = screenHeight / 10; y >= 0; y--) {
+            for (int x = 0; x < screenWidth / 10; x++) {
+                if (pixels[x][y].is_used) {
+                    // 检查正下方
+                    if (!pixels[x][y + 1].is_used) {
+                        // 移动到下方
+                        pixels[x][y + 1] = pixels[x][y];
+                        pixels[x][y] = { false, {0, 0, 0, 0} };
+                    }
+                    // 检查左下方
+                    else if (x > 0 && !pixels[x - 1][y + 1].is_used) {
+                        pixels[x - 1][y + 1] = pixels[x][y];
+                        pixels[x][y] = { false, {0, 0, 0, 0} };
+                    }
+                    // 检查右下方
+                    else if (x < screenWidth - 1 && !pixels[x + 1][y + 1].is_used) {
+                        pixels[x + 1][y + 1] = pixels[x][y];
+                        pixels[x][y] = { false, {0, 0, 0, 0} };
+                    }
+                }
+            }
+        }
+
+        // 开始更新方块相互作用
+        for (int y = screenHeight / 10; y >= 0; y--) {
+            for (int x = screenWidth / 10; x >= 0; x--) {
+                if (pixels[x][y].is_used) {
+                    // 检查正下方
+                    if (!pixels[x][y + 1].is_used) {
+                        // 移动到下方
+                        if (is_color_equal(pixels[x][y].color, pixels[x][y + 1].color)) {
+                            pixels[x][y] = { false, {0, 0, 0, 0} };
+                        }
+                    }
+                    
+                }
+            }
+        }
+
+
+
+        // 开始绘制
+        BeginDrawing();
+
+        // 绘制渐变背景
+        for (int y = 0; y < screenHeight; y++) {
+            float t = static_cast<float>(y) / screenHeight;
+            Color bgColor = {
+                static_cast<unsigned char>(bgTop.r * (1 - t) + bgBottom.r * t),
+                static_cast<unsigned char>(bgTop.g * (1 - t) + bgBottom.g * t),
+                static_cast<unsigned char>(bgTop.b * (1 - t) + bgBottom.b * t),
+                255
+            };
+            DrawRectangle(0, y, screenWidth, 1, bgColor);
+        }
+
+        // 绘制右侧白边
+        {
+            Color bgColor = { 255, 255, 255, 255 };
+            DrawRectangle(screenWidth, 0, 200, screenHeight, bgColor);
+        }
+        
+        GuiSetStyle(DEFAULT, TEXT_SIZE, 35);  // 设置字体大小
+
+        if (GuiButton(Rectangle{ 1650, 100, 100, 50 }, "Sand")) {
+            CurrentColor = Color{ 244,144,96,255 };
+            std::cout << "Sand Button clicked!" << std::endl;
+        }
+
+        if (GuiButton(Rectangle{ 1650, 200, 100, 50 }, "Water")) {
+            CurrentColor = Color{ 88,195,224,255 };
+            std::cout << "Water Button clicked!" << std::endl;
+        }
+
+        if (GuiButton(Rectangle{ 1650, 300, 100, 50 }, "Seed")) {
+            CurrentColor = Color{ 153,204,255,255 };
+            std::cout << "Seed Button clicked!" << std::endl;
+        }
+
+        if (GuiButton(Rectangle{ 1650, 400, 100, 50 }, "Stone")) {
+            CurrentColor = Color{ 211,211,211,255 };
+            std::cout << "Stone Button clicked!" << std::endl;
+        }
+
+        // 绘制所有像素
+        for (int x = 0; x < screenWidth / 10; x++) {
+            for (int y = 0; y < screenHeight / 10; y++) {
+                if (pixels[x][y].is_used) {
+                    // 绘制10x10的方块
+                    for (int dx = 0; dx < 10; dx++) {
+                        for (int dy = 0; dy < 10; dy++) {
+                            int px = x * 10 + dx;
+                            int py = y * 10 + dy;
+                            if (px < screenWidth && py < screenHeight) {
+                                DrawPixel(px, py, pixels[x][y].color);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 计算已使用的像素数量
+        int pixelCount = 0;
+        for (int x = 0; x < screenWidth / 10; x++) {
+            for (int y = 0; y < screenHeight / 10; y++) {
+                if (pixels[x][y].is_used) {
+                    pixelCount++;
+                }
+            }
+        }
+
+        // 绘制UI
+        DrawRectangle(0, 0, screenWidth, 40, Fade(BLACK, 0.7f));
+        DrawTextEx(chineseFont, "Pixel Sand Simulation", Vector2{ 10, 10 }, 25, 3, WHITE);
+        DrawTextEx(chineseFont, TextFormat("Pixel Count: %d", pixelCount), Vector2{ 750, 10 }, 25, 3, GREEN);
+
+        // 绘制操作说明
+        DrawTextEx(chineseFont, "Left Click: Add Pixel | Space: Clear All | F1: Toggle Info",
+            Vector2{ 10, screenHeight - 60 }, 20, 3, LIGHTGRAY);
+
+        // 绘制调试信息
+        if (showDebug) {
+            DrawRectangle(10, 50, 360, 160, Fade(BLACK, 0.5f));
+            DrawTextEx(chineseFont, "Information:", Vector2{ 20, 60 }, 25, 3, WHITE);
+            DrawTextEx(chineseFont, TextFormat("FPS: %d", GetFPS()), Vector2{ 30, 85 }, 25, 3, GREEN);
+            DrawTextEx(chineseFont, TextFormat("Mouse: (%.0f, %.0f)", mousePos.x, mousePos.y), Vector2{ 30, 110 }, 25, 3, SKYBLUE);
+            DrawTextEx(chineseFont, TextFormat("Grid: (%d, %d)",
+                static_cast<int>(mousePos.x / 10), static_cast<int>(mousePos.y / 10)), Vector2{ 30, 135 }, 25, 3, ORANGE);
+            DrawTextEx(chineseFont, TextFormat("Total Cells: %d", screenWidth / 10 * screenHeight / 10), Vector2{ 30, 160 }, 25, 3, YELLOW);
+        }
+
+        // 绘制鼠标位置提示
+        int gridX = static_cast<int>(mousePos.x / 10);
+        int gridY = static_cast<int>(mousePos.y / 10);
+        DrawRectangleLines(gridX * 10, gridY * 10, 10, 10, Fade(WHITE, 0.5f));
+        //DrawTextEx(chineseFont, "Click to add", Vector2{ mousePos.x - 40, mousePos.y - 40 }, 16, 0, WHITE);
+
+        EndDrawing();
+    }
+
+    // 清理并关闭窗口
+    if (chineseFont.texture.id != 0 && chineseFont.texture.id != GetFontDefault().texture.id) {
+        UnloadFont(chineseFont);
+    }
+    CloseWindow();
+
+    return 0;
+}
